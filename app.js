@@ -70,24 +70,66 @@ const syncSfx = () => { $("sfxBtn").textContent = sfxOn ? "SFX ON" : "SFX OFF"; 
 $("sfxBtn").addEventListener("click", () => { sfxOn = !sfxOn; localStorage.setItem("car-typing-sfx", sfxOn ? "on" : "off"); syncSfx(); });
 syncSfx();
 
-// ---------- 랭킹 (이 브라우저에 저장) ----------
+// ---------- 랭킹 (Supabase 전체 랭킹, 연결 실패 시 이 브라우저에 저장) ----------
+// publishable(anon) 키는 공개용 키라서 코드에 넣어도 됨. 쓰기는 DB 정책(읽기·추가만)으로 제한됨
+const SB_URL = "https://pkbwyfnivsrnczmomxej.supabase.co/rest/v1/scores";
+const SB_HEADERS = { apikey: "sb_publishable_hAEwjidbwEEsOBXVvRt_EA_S5mcLP0B", "Content-Type": "application/json" };
+const RANK_SHOW = 10;
 const rankKey = () => `${settings.cat}|${settings.lang}|${settings.unit}|${isBlind() ? "blind" : "normal"}`;
 const loadRanks = () => JSON.parse(localStorage.getItem("car-typing-rank") || "{}");
-function renderRanking() {
+
+// 같은 닉네임은 최고 기록 하나만
+async function fetchOnline(key) {
+  const q = `select=name,score,cpm,acc&board=eq.${encodeURIComponent(key)}&order=score.desc,created_at.asc&limit=200`;
+  const res = await fetch(`${SB_URL}?${q}`, { headers: SB_HEADERS });
+  if (!res.ok) throw new Error(`ranking ${res.status}`);
+  const seen = new Set();
+  return (await res.json()).filter((r) => !seen.has(r.name) && seen.add(r.name)).slice(0, RANK_SHOW);
+}
+
+let rankReq = 0;
+async function renderRanking() {
+  const key = rankKey();
+  const req = ++rankReq;
   $("rankTitle").textContent = `RANKING · ${settings.cat} · ${settings.lang === "ko" ? "한글" : "EN"} · ${settings.unit === "word" ? "낱말" : "문장"}${isBlind() ? " · BLIND" : ""}`;
-  const list = loadRanks()[rankKey()] || [];
+  $("rankList").innerHTML = `<li class="empty">불러오는 중…</li>`;
+  let list, online = true;
+  try {
+    list = await fetchOnline(key);
+  } catch {
+    online = false;
+    list = (loadRanks()[key] || []).slice(0, RANK_SHOW);
+  }
+  if (req !== rankReq) return;
+  $("rankScope").textContent = online ? "전체" : "이 기기";
   $("rankList").innerHTML = list.length
     ? list.map((r, i) => `<li><span class="no">${String(i + 1).padStart(2, "0")}</span>
         <span class="who"><b>${escapeHtml(r.name)}</b><small>${r.cpm}타 · ${r.acc}%</small></span>
         <span class="sc">${r.score}</span></li>`).join("")
     : `<li class="empty">아직 기록이 없어요. 랭킹 도전을 해보세요!</li>`;
 }
-function saveRank(rec) {
+
+function saveLocal(key, rec) {
   const all = loadRanks();
-  const list = [...(all[rankKey()] || []), rec].sort((a, b) => b.score - a.score).slice(0, 20);
-  all[rankKey()] = list;
+  const list = [...(all[key] || []), rec].sort((a, b) => b.score - a.score).slice(0, 20);
+  all[key] = list;
   localStorage.setItem("car-typing-rank", JSON.stringify(all));
-  return list.indexOf(rec) + 1;
+  return { place: list.indexOf(rec) + 1, online: false };
+}
+
+async function saveRank(rec) {
+  const key = rankKey();
+  const clamp = (n, max) => Math.max(0, Math.min(max, Math.round(n)));
+  const row = { board: key, name: rec.name.slice(0, 16), score: clamp(rec.score, 3000), cpm: clamp(rec.cpm, 3000), acc: clamp(rec.acc, 100) };
+  try {
+    const res = await fetch(SB_URL, { method: "POST", headers: { ...SB_HEADERS, Prefer: "return=minimal" }, body: JSON.stringify(row) });
+    if (!res.ok) throw new Error(`save ${res.status}`);
+    const list = await fetchOnline(key);
+    const i = list.findIndex((r) => r.name === row.name && r.score === row.score);
+    return { place: i + 1, online: true };
+  } catch {
+    return saveLocal(key, rec);
+  }
 }
 renderRanking();
 
@@ -240,9 +282,10 @@ function finish() {
   $("rTitle").textContent = "완주!";
   if (settings.play === "rank" && doneStrokes > 0) {
     const name = $("nick").value.trim() || "익명";
-    const place = saveRank({ name, score, cpm, acc, at: Date.now() });
-    if (place && place <= 10) $("rTitle").textContent = `완주! 이 기기 랭킹 ${place}위 🏆`;
-    renderRanking();
+    saveRank({ name, score, cpm, acc, at: Date.now() }).then(({ place, online }) => {
+      if (place && place <= RANK_SHOW) $("rTitle").textContent = `완주! ${online ? "전체" : "이 기기"} 랭킹 ${place}위 🏆`;
+      renderRanking();
+    });
   }
   $("missWrap").classList.toggle("hidden", missed.length === 0);
   $("missList").innerHTML = missed
