@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>부품쟁이 타자연습 | CAR PARTS TYPING</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚗</text></svg>" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+  <div id="app">
+    <!-- 3D 화면 -->
+    <div id="stage">
+      <div id="tooltip" class="hidden"></div>
+
+      <div id="hud" class="hidden">
+        <div class="stats">
+          <span><small>문제</small><b id="sProg">0/0</b></span>
+          <span><small>타수</small><b id="sCpm">0</b></span>
+          <span><small>정확도</small><b id="sAcc">100%</b></span>
+          <span><small>시간</small><b id="sTime">0.0</b></span>
+        </div>
+        <button id="quitBtn">그만하기</button>
+      </div>
+
+      <div id="play" class="hidden">
+        <div class="bar"><div id="progBar"></div></div>
+        <div class="card" id="card">
+          <span class="badge" id="cBadge"></span>
+          <div class="target" id="cTarget"></div>
+          <div class="alt" id="cAlt"></div>
+          <p class="desc" id="cDesc"></p>
+          <input id="typeInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+          <p class="hint" id="hintText"></p>
+        </div>
+      </div>
+
+      <div id="result" class="hidden">
+        <div class="resultCard">
+          <p class="eng">FINISH</p>
+          <h2 id="rTitle">완주!</h2>
+          <div class="resultGrid">
+            <div><small>점수</small><b id="rScore">0</b></div>
+            <div><small>평균 타수</small><b id="rCpm">0</b></div>
+            <div><small>정확도</small><b id="rAcc">0%</b></div>
+            <div><small>시간</small><b id="rTime">0s</b></div>
+          </div>
+          <div id="missWrap">
+            <p class="eng">REVIEW</p>
+            <ul id="missList"></ul>
+          </div>
+          <div class="btns">
+            <button id="retryBtn" class="primary">다시 하기 (Enter)</button>
+            <button id="homeBtn">처음으로</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 사이드바 -->
+    <aside id="side">
+      <h1>부품쟁이<br />타자연습</h1>
+      <p class="eng">CAR PARTS TYPING</p>
+
+      <div class="seg" data-name="play">
+        <button data-value="rank" class="on">랭킹 도전</button>
+        <button data-value="learn">학습 모드</button>
+      </div>
+      <div class="seg wrap" data-name="cat" id="catSeg"></div>
+      <div class="seg" data-name="lang">
+        <button data-value="ko" class="on">한글</button>
+        <button data-value="en">English</button>
+      </div>
+      <div class="seg" data-name="unit">
+        <button data-value="word" class="on">낱말 연습</button>
+        <button data-value="sentence">문장 연습</button>
+      </div>
+
+      <label class="toggle" id="blindToggle">
+        <input type="checkbox" id="blindChk" />
+        <span class="sw"></span>
+        <span><b>블라인드 모드</b><small id="blindSub">정답 글씨 숨기기 · 빛나는 부품만 보여 줌</small></span>
+      </label>
+
+      <input id="nick" class="nick" maxlength="16" placeholder="닉네임" />
+      <button id="startBtn" class="start">시작하기</button>
+
+      <div class="chips">
+        <button id="sfxBtn" class="chip on">SFX ON</button>
+      </div>
+
+      <div class="rankHead">
+        <span id="rankTitle" class="eng">RANKING</span>
+        <span class="eng">이 기기</span>
+      </div>
+      <ol id="rankList"></ol>
+    </aside>
+  </div>
+
+  <script src="parts.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
